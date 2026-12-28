@@ -8,6 +8,17 @@ import {
 } from '@workspace/api-client-react';
 import { Plus, Trash2, Info, Save, X, PackagePlus, Copy, ChevronDown, ChevronUp, Pencil, Check, FileDown } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { toast } from 'sonner';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import {
+  MACHINES_SHEET,
+  MACHINE_BOM_SHEET,
+  MACHINE_EXPENSES_SHEET,
+  downloadWorkbook,
+  findSheet,
+  mapSheetRows,
+  todayStamp,
+} from '../lib/excelSheets';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 // Use the generated API types directly; these match the OpenAPI spec
@@ -1032,6 +1043,45 @@ export default function Machines() {
 
   return (
     <div className="space-y-6 max-w-4xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-slate-800">Machines &amp; BOM</h2>
+          <p className="text-xs text-slate-500 mt-0.5">Export or import Machines, Bill of Materials, and Machine Expenses</p>
+        </div>
+        <ExcelImportExport
+          title="Machines"
+          templateFilename="Machines"
+          templateSheets={[MACHINES_SHEET, MACHINE_BOM_SHEET, MACHINE_EXPENSES_SHEET]}
+          canImport={canWrite}
+          importHint="Include Machines sheet plus optional Machine BOM and Machine Expenses sheets. BOM parts are matched by Part Name."
+          onExport={async () => {
+            const res = await fetch('/api/machines/export-bundle', { credentials: 'include' });
+            if (!res.ok) throw new Error('Failed to export machines');
+            const bundle = await res.json();
+            downloadWorkbook(`Machines-${todayStamp()}.xlsx`, [
+              { name: MACHINES_SHEET.name, headers: MACHINES_SHEET.headers, rows: MACHINES_SHEET.toRows(bundle.machines) },
+              { name: MACHINE_BOM_SHEET.name, headers: MACHINE_BOM_SHEET.headers, rows: MACHINE_BOM_SHEET.toRows(bundle.bom) },
+              { name: MACHINE_EXPENSES_SHEET.name, headers: MACHINE_EXPENSES_SHEET.headers, rows: MACHINE_EXPENSES_SHEET.toRows(bundle.expenses) },
+            ]);
+            toast.success('Machines exported (3 sheets)');
+          }}
+          onImport={async (wb) => {
+            const mSheet = findSheet(wb.sheets, ['Machines']) ?? wb.sheetNames[0];
+            const bSheet = findSheet(wb.sheets, ['Machine BOM', 'BOM']);
+            const eSheet = findSheet(wb.sheets, ['Machine Expenses', 'Expenses']);
+            const res = await postImport('/api/machines/import', {
+              machines: mSheet ? mapSheetRows(wb.sheets[mSheet] ?? [], MACHINES_SHEET.aliases) : [],
+              bom: bSheet ? mapSheetRows(wb.sheets[bSheet] ?? [], MACHINE_BOM_SHEET.aliases) : [],
+              expenses: eSheet ? mapSheetRows(wb.sheets[eSheet] ?? [], MACHINE_EXPENSES_SHEET.aliases) : [],
+            });
+            invalidate();
+            qc.invalidateQueries({ queryKey: ['machine-bom'] });
+            qc.invalidateQueries({ queryKey: ['machine-expenses'] });
+            qc.invalidateQueries({ queryKey: ['to-order'] });
+            return res;
+          }}
+        />
+      </div>
 
       {/* ── Define new machine ── */}
       {canWrite && (

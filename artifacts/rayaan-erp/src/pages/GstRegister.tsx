@@ -3,9 +3,12 @@ import * as XLSX from 'xlsx';
 import { useGetGstEntries, useCreateGstEntry, useUpdateGstEntry, useDeleteGstEntry, getGetGstEntriesQueryKey, GstEntry, GstEntryEntryType, GstEntryTransactionType } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { Plus, Edit2, Trash2, FileDown } from 'lucide-react';
+import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button, Input, Label, Select, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Badge, Card, formatINR, formatDate } from '../components/ui';
 import { SlideOver } from '../components/SlideOver';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import { GST_SALES_SHEET, GST_PURCHASE_SHEET, findSheet, mapSheetRows } from '../lib/excelSheets';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -68,36 +71,29 @@ function buildSheet(entries: GstEntry[]): XLSX.WorkSheet {
   return XLSX.utils.json_to_sheet(rows);
 }
 
-async function downloadGstExcel(setDownloading: (v: boolean) => void) {
-  setDownloading(true);
-  try {
-    const [sales, purchase] = await Promise.all([
-      fetchGstEntries('SALES'),
-      fetchGstEntries('PURCHASE'),
-    ]);
+async function downloadGstExcel() {
+  const [sales, purchase] = await Promise.all([
+    fetchGstEntries('SALES'),
+    fetchGstEntries('PURCHASE'),
+  ]);
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, buildSheet(sales),    'Sheet1 - Sales (GSTR-1)');
-    XLSX.utils.book_append_sheet(wb, buildSheet(purchase), 'Sheet2 - Purchase (GSTR-2)');
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, buildSheet(sales),    'GST Register (Sales)');
+  XLSX.utils.book_append_sheet(wb, buildSheet(purchase), 'GST Register (Purchases)');
 
-    const date = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(wb, `GST_Register_${date}.xlsx`);
-  } catch (err) {
-    console.error('GST Excel download failed:', err);
-    alert('Failed to download GST Register. Please try again.');
-  } finally {
-    setDownloading(false);
-  }
+  const date = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `GST_Register_${date}.xlsx`);
+  toast.success('GST Register exported (2 sheets)');
 }
 
 // ─── main component ───────────────────────────────────────────────────────────
 
 export default function GstRegister() {
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<'SALES' | 'PURCHASE'>('SALES');
   const { data: entries = [], isLoading } = useGetGstEntries({ type: tab });
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<GstEntry | null>(null);
-  const [isDownloading, setIsDownloading] = useState(false);
 
   const handleOpenForm = (item?: GstEntry) => {
     setEditingItem(item || null);
@@ -106,7 +102,7 @@ export default function GstRegister() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <div className="flex space-x-1 bg-slate-200/50 p-1 rounded-lg">
           <button
             onClick={() => setTab('SALES')}
@@ -123,15 +119,37 @@ export default function GstRegister() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() => downloadGstExcel(setIsDownloading)}
-            disabled={isDownloading}
-            className="text-green-700 border-green-300 hover:bg-green-50"
-          >
-            <FileDown className="w-4 h-4 mr-2" />
-            {isDownloading ? 'Downloading…' : 'Download Excel'}
-          </Button>
+          <ExcelImportExport
+            title="GST Register"
+            templateFilename="GST-Register"
+            templateSheets={[GST_SALES_SHEET, GST_PURCHASE_SHEET]}
+            importHint={`Imports both Sales (GSTR-1) and Purchase (GSTR-2) sheets if present. Single-sheet files import into the active tab (${tab}).`}
+            onExport={() => downloadGstExcel()}
+            onImport={async (wb) => {
+              const salesSheet = findSheet(wb.sheets, ['Sales', 'GSTR-1']);
+              const purchSheet = findSheet(wb.sheets, ['Purchase', 'GSTR-2']);
+              let combined: Record<string, unknown>[] = [];
+              if (salesSheet || purchSheet) {
+                if (salesSheet) {
+                  combined.push(
+                    ...mapSheetRows(wb.sheets[salesSheet] ?? [], GST_SALES_SHEET.aliases).map(r => ({ ...r, entryType: 'SALES' })),
+                  );
+                }
+                if (purchSheet) {
+                  combined.push(
+                    ...mapSheetRows(wb.sheets[purchSheet] ?? [], GST_PURCHASE_SHEET.aliases).map(r => ({ ...r, entryType: 'PURCHASE' })),
+                  );
+                }
+              } else {
+                const first = wb.sheetNames[0];
+                combined = mapSheetRows(wb.sheets[first] ?? [], GST_SALES_SHEET.aliases);
+              }
+              const res = await postImport('/api/gst-entries/import', { rows: combined, defaultEntryType: tab });
+              queryClient.invalidateQueries({ queryKey: ['/api/gst-entries'] });
+              queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+              return res;
+            }}
+          />
           <Button onClick={() => handleOpenForm()}>
             <Plus className="w-4 h-4 mr-2" /> Add Entry
           </Button>

@@ -9,6 +9,16 @@ import {
 import { Button, Input, Label, Select, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Badge, Card, formatDate } from '../components/ui';
 import { SlideOver } from '../components/SlideOver';
 import { cn } from '../components/ui';
+import { toast } from 'sonner';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import {
+  USERS_SHEET,
+  ROLE_PERMISSIONS_SHEET,
+  downloadWorkbook,
+  findSheet,
+  mapSheetRows,
+  todayStamp,
+} from '../lib/excelSheets';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 type RolePermission = { id: number; role: string; moduleId: string };
@@ -63,18 +73,79 @@ type Tab = 'users' | 'permissions';
 
 // ══════════════════════════════════════════════════════════════════════════════
 export default function Admin() {
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>('users');
 
   return (
     <div className="space-y-6">
-      {/* Tab switcher */}
-      <div className="flex gap-1 bg-slate-100 p-1 rounded-xl w-fit border border-slate-200">
-        <TabButton active={tab === 'users'} onClick={() => setTab('users')} icon={<UserIcon className="w-4 h-4" />}>
-          User Management
-        </TabButton>
-        <TabButton active={tab === 'permissions'} onClick={() => setTab('permissions')} icon={<ShieldCheck className="w-4 h-4" />}>
-          Role Permissions
-        </TabButton>
+      {/* Tab switcher + Import/Export */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-1 bg-slate-100 p-1 rounded-xl w-fit border border-slate-200">
+          <TabButton active={tab === 'users'} onClick={() => setTab('users')} icon={<UserIcon className="w-4 h-4" />}>
+            User Management
+          </TabButton>
+          <TabButton active={tab === 'permissions'} onClick={() => setTab('permissions')} icon={<ShieldCheck className="w-4 h-4" />}>
+            Role Permissions
+          </TabButton>
+        </div>
+
+        <ExcelImportExport
+          title="Admin Panel"
+          templateFilename="Admin-Panel"
+          templateSheets={[USERS_SHEET, ROLE_PERMISSIONS_SHEET]}
+          importHint="Password column is required only when creating brand-new user accounts. Admin always retains Admin Panel access."
+          onExport={async () => {
+            const [uRes, pRes] = await Promise.all([
+              fetch('/api/users', { credentials: 'include' }),
+              fetch('/api/role-permissions', { credentials: 'include' }),
+            ]);
+            if (!uRes.ok || !pRes.ok) throw new Error('Failed to export admin settings');
+            const [users, perms] = await Promise.all([uRes.json(), pRes.json()]);
+            downloadWorkbook(`Admin-Panel-${todayStamp()}.xlsx`, [
+              { name: USERS_SHEET.name, headers: USERS_SHEET.headers, rows: USERS_SHEET.toRows(users) },
+              { name: ROLE_PERMISSIONS_SHEET.name, headers: ROLE_PERMISSIONS_SHEET.headers, rows: ROLE_PERMISSIONS_SHEET.toRows(perms) },
+            ]);
+            toast.success('Admin settings exported (2 sheets)');
+          }}
+          onImport={async (wb) => {
+            const uSheet = findSheet(wb.sheets, ['Users']);
+            const pSheet = findSheet(wb.sheets, ['Role Permissions', 'Permissions']);
+            let created = 0, updated = 0, skipped = 0;
+            const warnings: string[] = [];
+            if (uSheet) {
+              const uRows = mapSheetRows(wb.sheets[uSheet] ?? [], USERS_SHEET.aliases);
+              if (uRows.length > 0) {
+                const r = await postImport('/api/users/import', { rows: uRows });
+                created += r.created; updated += r.updated; skipped += r.skipped; warnings.push(...r.warnings);
+                queryClient.invalidateQueries({ queryKey: getGetUsersQueryKey() });
+              }
+            }
+            if (pSheet) {
+              const pRows = mapSheetRows(wb.sheets[pSheet] ?? [], ROLE_PERMISSIONS_SHEET.aliases);
+              if (pRows.length > 0) {
+                const r = await postImport('/api/role-permissions/import', { rows: pRows });
+                created += r.created; updated += r.updated; skipped += r.skipped; warnings.push(...r.warnings);
+                queryClient.invalidateQueries({ queryKey: ['role-permissions'] });
+              }
+            }
+            if (!uSheet && !pSheet) {
+              const fallback = wb.sheetNames[0];
+              if (tab === 'permissions') {
+                const r = await postImport('/api/role-permissions/import', {
+                  rows: mapSheetRows(wb.sheets[fallback] ?? [], ROLE_PERMISSIONS_SHEET.aliases),
+                });
+                queryClient.invalidateQueries({ queryKey: ['role-permissions'] });
+                return r;
+              }
+              const r = await postImport('/api/users/import', {
+                rows: mapSheetRows(wb.sheets[fallback] ?? [], USERS_SHEET.aliases),
+              });
+              queryClient.invalidateQueries({ queryKey: getGetUsersQueryKey() });
+              return r;
+            }
+            return { created, updated, skipped, warnings };
+          }}
+        />
       </div>
 
       {tab === 'users'       && <UsersTab />}

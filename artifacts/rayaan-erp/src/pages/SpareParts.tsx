@@ -6,6 +6,9 @@ import {
 } from '@workspace/api-client-react';
 import { Pencil, Trash2, Upload } from 'lucide-react';
 import { useLocation } from 'wouter';
+import { toast } from 'sonner';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import { SPARE_PARTS_SHEET, downloadWorkbook, findSheet, mapSheetRows, todayStamp } from '../lib/excelSheets';
 
 type SparePart = {
   id: number; partName: string; category: string; inStock: number;
@@ -148,6 +151,51 @@ export default function SpareParts() {
   return (
     <div className="space-y-5">
 
+      {/* ── Top header with Import / Export ── */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-slate-800">Spare Parts Inventory</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Total inventory value: <span className="font-semibold text-indigo-600">{fmt(totalInventoryValue)}</span>
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <ExcelImportExport
+            title="Spare Parts"
+            templateFilename="Spare-Parts"
+            templateSheets={[SPARE_PARTS_SHEET]}
+            canImport={canWrite}
+            defaultMode="set"
+            modeOptions={[
+              { label: 'Set stock to file value', value: 'set', description: 'Best when re-importing an exported Spare Parts sheet' },
+              { label: 'Add quantity to existing stock', value: 'add', description: 'Increases existing stock by the file quantity' },
+            ]}
+            importHint="Matches existing parts by Part Name. New parts are created automatically."
+            onExport={() => {
+              downloadWorkbook(`Spare-Parts-${todayStamp()}.xlsx`, [
+                { name: SPARE_PARTS_SHEET.name, headers: SPARE_PARTS_SHEET.headers, rows: SPARE_PARTS_SHEET.toRows(parts as SparePart[]) },
+              ]);
+              toast.success('Spare Parts exported');
+            }}
+            onImport={async (wb, mode) => {
+              const name = findSheet(wb.sheets, ['Spare Parts', 'Parts']) ?? wb.sheetNames[0];
+              const rows = mapSheetRows(wb.sheets[name] ?? [], SPARE_PARTS_SHEET.aliases);
+              const res = await postImport('/api/spare-parts/import-json', { rows, mode: mode ?? 'set' });
+              invalidate();
+              qc.invalidateQueries({ queryKey: ['to-order'] });
+              qc.invalidateQueries({ queryKey: ['/api/stock-activity'] });
+              return res;
+            }}
+          />
+          {canWrite && (
+            <button onClick={() => setLocation('/import-csv')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 text-sm font-medium rounded-md transition-colors whitespace-nowrap">
+              <Upload className="w-4 h-4" />CSV Wizard
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* ── Add spare part ── */}
       {canWrite && (
         <div className={card}>
@@ -269,23 +317,15 @@ export default function SpareParts() {
 
       {/* ── Parts list ── */}
       <div className={card}>
-        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b border-gray-200">
           <div>
             <p className="font-semibold text-gray-800 text-sm">Parts list</p>
             <p className="text-xs text-indigo-600 font-medium mt-0.5">
               Total inventory value: {fmt(totalInventoryValue)}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            {canWrite && (
-              <button onClick={() => setLocation('/import-csv')}
-                className="flex items-center gap-1.5 px-3 py-1.5 border border-indigo-300 text-indigo-600 hover:bg-indigo-50 text-xs font-semibold rounded-md transition-colors">
-                <Upload className="w-3.5 h-3.5" />Import CSV
-              </button>
-            )}
-            <input className="border border-gray-300 rounded-md px-3 py-1.5 text-sm w-48 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-              placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} />
-          </div>
+          <input className="border border-gray-300 rounded-md px-3 py-1.5 text-sm w-48 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

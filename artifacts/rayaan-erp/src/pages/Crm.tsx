@@ -7,6 +7,8 @@ import {
   Users, Building2, CalendarDays, MessageSquare, Bell, BellOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import { CRM_CUSTOMERS_SHEET, CRM_COMMS_SHEET, downloadWorkbook, findSheet, mapSheetRows, todayStamp } from '../lib/excelSheets';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 type CustomerStatus = 'Hot' | 'Warm' | 'Current' | 'Cold' | 'Lost';
@@ -859,6 +861,33 @@ export default function Crm() {
         })}
 
         <div className="flex-1" />
+        <ExcelImportExport
+          compact
+          title="CRM"
+          templateFilename="CRM"
+          templateSheets={[CRM_CUSTOMERS_SHEET, CRM_COMMS_SHEET]}
+          canImport={canWrite}
+          importHint="Include CRM Customers sheet plus optional CRM Communications sheet matched by Company Name."
+          onExport={async () => {
+            const bundle = await apiFetch('/crm/export-bundle');
+            downloadWorkbook(`CRM-${todayStamp()}.xlsx`, [
+              { name: CRM_CUSTOMERS_SHEET.name, headers: CRM_CUSTOMERS_SHEET.headers, rows: CRM_CUSTOMERS_SHEET.toRows(bundle.customers) },
+              { name: CRM_COMMS_SHEET.name, headers: CRM_COMMS_SHEET.headers, rows: CRM_COMMS_SHEET.toRows(bundle.communications) },
+            ]);
+            toast.success('CRM exported (2 sheets)');
+          }}
+          onImport={async (wb) => {
+            const cSheet = findSheet(wb.sheets, ['CRM Customers', 'Customers']) ?? wb.sheetNames[0];
+            const cmSheet = findSheet(wb.sheets, ['CRM Communications', 'Communications']);
+            const res = await postImport('/api/crm/import', {
+              customers: cSheet ? mapSheetRows(wb.sheets[cSheet] ?? [], CRM_CUSTOMERS_SHEET.aliases) : [],
+              communications: cmSheet ? mapSheetRows(wb.sheets[cmSheet] ?? [], CRM_COMMS_SHEET.aliases) : [],
+            });
+            qc.invalidateQueries({ queryKey: ['crm-customers'] });
+            qc.invalidateQueries({ queryKey: ['crm-comms'] });
+            return res;
+          }}
+        />
         {canWrite && !showAdd && (
           <button
             onClick={() => setShowAdd(true)}

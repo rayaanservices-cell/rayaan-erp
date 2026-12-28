@@ -234,6 +234,18 @@ const ENTITY_MAPPINGS: EntityMapping[] = [
     queryKeys: ["/api/machines", "machine-bom", "machine-expenses", "to-order"],
   },
   {
+    prefix: "/stock-activity",
+    entity: "stock-activity",
+    label: "Stock Activity",
+    queryKeys: ["/api/stock-activity"],
+  },
+  {
+    prefix: "/to-order",
+    entity: "spare-parts",
+    label: "To Order Stock Receipt",
+    queryKeys: ["/api/spare-parts", "to-order", "/api/stock-activity", "/api/dashboard"],
+  },
+  {
     prefix: "/crm",
     entity: "crm",
     label: "CRM",

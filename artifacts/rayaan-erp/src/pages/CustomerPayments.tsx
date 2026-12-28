@@ -1,17 +1,27 @@
 import React, { useState } from 'react';
 import {
-  useGetCustomerPayments, useCreateCustomerPayment, useUpdateCustomerPayment, useDeleteCustomerPayment,
+  useGetCustomerPayments, useCreateCustomerPayment, useUpdateCustomerPayment, useDeleteCustomerPayment, useGetMe,
   getGetCustomerPaymentsQueryKey, CustomerPayment, CustomerPaymentPaymentStatus,
   CustomerPaymentInputPaymentStatus,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { Plus, Edit2, Trash2, ChevronDown, ChevronRight, X } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   Button, Input, Label, Select, Table, TableHeader, TableBody, TableRow,
   TableHead, TableCell, Badge, Card, formatINR, formatDate, cn,
 } from '../components/ui';
 import { SlideOver } from '../components/SlideOver';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import {
+  CUSTOMER_PAYMENTS_SHEET,
+  INVOICE_ITEMS_SHEET,
+  downloadWorkbook,
+  findSheet,
+  mapSheetRows,
+  todayStamp,
+} from '../lib/excelSheets';
 
 type LineItem = { id?: number | null; item: string; qty: number; unitRate: number; gstRate: number };
 type InvoiceForm = {
@@ -41,6 +51,9 @@ function computeLines(items: LineItem[]) {
 }
 
 export default function CustomerPayments() {
+  const queryClient = useQueryClient();
+  const { data: me } = useGetMe();
+  const canWrite = me?.role === 'admin' || me?.role === 'accounts';
   const { data: payments = [], isLoading } = useGetCustomerPayments();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<CustomerPayment | null>(null);
@@ -54,9 +67,37 @@ export default function CustomerPayments() {
 
   return (
     <div className="space-y-5">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h2 className="text-xl font-bold tracking-tight">Customer Invoices & Receivables</h2>
-        <Button onClick={() => openForm()}><Plus className="w-4 h-4 mr-2" /> New Invoice</Button>
+        <div className="flex items-center gap-2">
+          <ExcelImportExport
+            title="Customer Payments"
+            templateFilename="Customer-Payments"
+            templateSheets={[CUSTOMER_PAYMENTS_SHEET, INVOICE_ITEMS_SHEET]}
+            canImport={canWrite}
+            importHint="Include Customer Payments sheet plus optional Invoice Items sheet linked by Invoice No. GST entries are auto-synced."
+            onExport={() => {
+              downloadWorkbook(`Customer-Payments-${todayStamp()}.xlsx`, [
+                { name: CUSTOMER_PAYMENTS_SHEET.name, headers: CUSTOMER_PAYMENTS_SHEET.headers, rows: CUSTOMER_PAYMENTS_SHEET.toRows(payments) },
+                { name: INVOICE_ITEMS_SHEET.name, headers: INVOICE_ITEMS_SHEET.headers, rows: INVOICE_ITEMS_SHEET.toRows(payments) },
+              ]);
+              toast.success('Customer Payments exported (2 sheets)');
+            }}
+            onImport={async (wb) => {
+              const pSheet = findSheet(wb.sheets, ['Customer Payments', 'Invoices']) ?? wb.sheetNames[0];
+              const iSheet = findSheet(wb.sheets, ['Invoice Items', 'Items']);
+              const res = await postImport('/api/customer-payments/import', {
+                invoices: pSheet ? mapSheetRows(wb.sheets[pSheet] ?? [], CUSTOMER_PAYMENTS_SHEET.aliases) : [],
+                items: iSheet ? mapSheetRows(wb.sheets[iSheet] ?? [], INVOICE_ITEMS_SHEET.aliases) : [],
+              });
+              queryClient.invalidateQueries({ queryKey: getGetCustomerPaymentsQueryKey() });
+              queryClient.invalidateQueries({ queryKey: ['/api/gst-entries'] });
+              queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+              return res;
+            }}
+          />
+          <Button onClick={() => openForm()}><Plus className="w-4 h-4 mr-2" /> New Invoice</Button>
+        </div>
       </div>
 
       <Card className="overflow-hidden">

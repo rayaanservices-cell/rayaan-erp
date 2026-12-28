@@ -7,11 +7,14 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Plus, Edit2, Trash2, Info } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   Button, Input, Label, Select, Table, TableHeader, TableBody, TableRow,
   TableHead, TableCell, Badge, Card, formatINR, formatDate,
 } from '../components/ui';
 import { SlideOver } from '../components/SlideOver';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import { VENDOR_LEDGER_SHEET, downloadWorkbook, findSheet, mapSheetRows, todayStamp } from '../lib/excelSheets';
 
 type VendorEntry = VendorLedgerEntry & {
   gstRate?: number | null;
@@ -20,6 +23,7 @@ type VendorEntry = VendorLedgerEntry & {
 };
 
 export default function VendorLedger() {
+  const queryClient = useQueryClient();
   const { data: entries = [], isLoading } = useGetVendorLedger();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<VendorEntry | null>(null);
@@ -31,14 +35,37 @@ export default function VendorLedger() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
           <h2 className="text-xl font-bold tracking-tight">Vendor Ledger / Payables</h2>
           <p className="text-xs text-muted-foreground mt-0.5">Bills with a GST rate are auto-synced to the Purchase (GSTR-2) register</p>
         </div>
-        <Button onClick={() => handleOpenForm()}>
-          <Plus className="w-4 h-4 mr-2" /> Record Bill
-        </Button>
+        <div className="flex items-center gap-2">
+          <ExcelImportExport
+            title="Vendor Ledger"
+            templateFilename="Vendor-Ledger"
+            templateSheets={[VENDOR_LEDGER_SHEET]}
+            importHint="Matches existing bills by Vendor + Bill No. Bills with GST % > 0 are auto-synced to GSTR-2."
+            onExport={() => {
+              downloadWorkbook(`Vendor-Ledger-${todayStamp()}.xlsx`, [
+                { name: VENDOR_LEDGER_SHEET.name, headers: VENDOR_LEDGER_SHEET.headers, rows: VENDOR_LEDGER_SHEET.toRows(entries) },
+              ]);
+              toast.success('Vendor Ledger exported');
+            }}
+            onImport={async (wb) => {
+              const name = findSheet(wb.sheets, ['Vendor Ledger', 'Vendors']) ?? wb.sheetNames[0];
+              const rows = mapSheetRows(wb.sheets[name] ?? [], VENDOR_LEDGER_SHEET.aliases);
+              const res = await postImport('/api/vendor-ledger/import', { rows });
+              queryClient.invalidateQueries({ queryKey: getGetVendorLedgerQueryKey() });
+              queryClient.invalidateQueries({ queryKey: ['/api/gst-entries'] });
+              queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+              return res;
+            }}
+          />
+          <Button onClick={() => handleOpenForm()}>
+            <Plus className="w-4 h-4 mr-2" /> Record Bill
+          </Button>
+        </div>
       </div>
 
       <Card className="overflow-hidden">

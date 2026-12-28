@@ -3,10 +3,14 @@ import { useGetProductionItems, useCreateProductionItem, useUpdateProductionItem
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button, Input, Label, Select, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Badge, Card, formatDate } from '../components/ui';
 import { SlideOver } from '../components/SlideOver';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import { PRODUCTION_SHEET, downloadWorkbook, findSheet, mapSheetRows, todayStamp } from '../lib/excelSheets';
 
 export default function Production() {
+  const queryClient = useQueryClient();
   const { data: items = [], isLoading } = useGetProductionItems();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ProductionItem | null>(null);
@@ -18,11 +22,32 @@ export default function Production() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h2 className="text-xl font-bold tracking-tight">Active Production Runs</h2>
-        <Button onClick={() => handleOpenForm()}>
-          <Plus className="w-4 h-4 mr-2" /> New Run
-        </Button>
+        <div className="flex items-center gap-2">
+          <ExcelImportExport
+            title="Production Tracker"
+            templateFilename="Production"
+            templateSheets={[PRODUCTION_SHEET]}
+            importHint="Matches existing runs by Order No + Product. New rows are created automatically."
+            onExport={() => {
+              downloadWorkbook(`Production-${todayStamp()}.xlsx`, [
+                { name: PRODUCTION_SHEET.name, headers: PRODUCTION_SHEET.headers, rows: PRODUCTION_SHEET.toRows(items) },
+              ]);
+              toast.success('Production data exported');
+            }}
+            onImport={async (wb) => {
+              const name = findSheet(wb.sheets, ['Production']) ?? wb.sheetNames[0];
+              const rows = mapSheetRows(wb.sheets[name] ?? [], PRODUCTION_SHEET.aliases);
+              const res = await postImport('/api/production/import', { rows });
+              queryClient.invalidateQueries({ queryKey: getGetProductionItemsQueryKey() });
+              return res;
+            }}
+          />
+          <Button onClick={() => handleOpenForm()}>
+            <Plus className="w-4 h-4 mr-2" /> New Run
+          </Button>
+        </div>
       </div>
 
       <Card className="overflow-hidden">

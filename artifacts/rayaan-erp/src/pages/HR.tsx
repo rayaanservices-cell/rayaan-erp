@@ -59,6 +59,16 @@ import {
   formatINR,
 } from '../components/ui';
 import { SlideOver } from '../components/SlideOver';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import {
+  HR_EMPLOYEES_SHEET,
+  HR_INCREMENTS_SHEET,
+  HR_PAYROLL_SHEET,
+  HR_PAYMENTS_SHEET,
+  downloadWorkbook,
+  findSheet,
+  mapSheetRows,
+} from '../lib/excelSheets';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -326,6 +336,39 @@ export default function HR() {
               {yearOptions.map(option => <option key={option} value={option}>{option}</option>)}
             </Select>
           </div>
+          <ExcelImportExport
+            title="HR & Payroll"
+            templateFilename="HR-Payroll"
+            templateSheets={[HR_EMPLOYEES_SHEET, HR_INCREMENTS_SHEET, HR_PAYROLL_SHEET, HR_PAYMENTS_SHEET]}
+            importHint="Supports HR Employees, HR Increments, HR Payroll, and HR Payments sheets. Matches employees by Name."
+            onExport={async () => {
+              const res = await fetch(`/api/hr/export-bundle?month=${encodeURIComponent(month)}`, { credentials: 'include' });
+              if (!res.ok) throw new Error('Failed to export HR data');
+              const bundle = await res.json();
+              downloadWorkbook(`HR-Payroll-${month}.xlsx`, [
+                { name: HR_EMPLOYEES_SHEET.name, headers: HR_EMPLOYEES_SHEET.headers, rows: HR_EMPLOYEES_SHEET.toRows(bundle.employees) },
+                { name: HR_INCREMENTS_SHEET.name, headers: HR_INCREMENTS_SHEET.headers, rows: HR_INCREMENTS_SHEET.toRows(bundle.increments) },
+                { name: HR_PAYROLL_SHEET.name, headers: HR_PAYROLL_SHEET.headers, rows: HR_PAYROLL_SHEET.toRows(bundle.payroll) },
+                { name: HR_PAYMENTS_SHEET.name, headers: HR_PAYMENTS_SHEET.headers, rows: HR_PAYMENTS_SHEET.toRows(bundle.payments) },
+              ]);
+              toast.success('HR & Payroll exported (4 sheets)');
+            }}
+            onImport={async (wb) => {
+              const empSheet = findSheet(wb.sheets, ['HR Employees', 'Employees']);
+              const incSheet = findSheet(wb.sheets, ['HR Increments', 'Increments']);
+              const paySheet = findSheet(wb.sheets, ['HR Payroll', 'Payroll']);
+              const pmtSheet = findSheet(wb.sheets, ['HR Payments', 'Payments']);
+              const fallback = !empSheet && !incSheet && !paySheet && !pmtSheet ? wb.sheetNames[0] : undefined;
+              const res = await postImport('/api/hr/import', {
+                employees: (empSheet ?? fallback) ? mapSheetRows(wb.sheets[(empSheet ?? fallback)!] ?? [], HR_EMPLOYEES_SHEET.aliases) : [],
+                increments: incSheet ? mapSheetRows(wb.sheets[incSheet] ?? [], HR_INCREMENTS_SHEET.aliases) : [],
+                payroll: paySheet ? mapSheetRows(wb.sheets[paySheet] ?? [], HR_PAYROLL_SHEET.aliases) : [],
+                payments: pmtSheet ? mapSheetRows(wb.sheets[pmtSheet] ?? [], HR_PAYMENTS_SHEET.aliases) : [],
+              });
+              refreshHrData();
+              return res;
+            }}
+          />
           <Button
             onClick={() => { setEditingEmployee(null); setEmployeeFormOpen(true); }}
             data-testid="button-add-employee"

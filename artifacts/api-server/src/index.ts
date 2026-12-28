@@ -1,4 +1,5 @@
 import os from "node:os";
+import { pgliteClient } from "@workspace/db";
 import app from "./app";
 import { bootstrapDatabase } from "./bootstrap";
 import { logger } from "./lib/logger";
@@ -27,7 +28,7 @@ function getLanUrls(listenPort: number): string[] {
 async function main() {
   await bootstrapDatabase();
 
-  app.listen(port, "0.0.0.0", (err) => {
+  const server = app.listen(port, "0.0.0.0", (err) => {
     if (err) {
       logger.error({ err }, "Error listening on port");
       process.exit(1);
@@ -42,6 +43,27 @@ async function main() {
       "Rayaan ERP server listening",
     );
   });
+
+  let shuttingDown = false;
+  const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info({ signal }, "Shutting down gracefully...");
+    server.close();
+    if (pgliteClient) {
+      try {
+        await pgliteClient.close();
+        logger.info("Embedded database closed cleanly");
+      } catch (err) {
+        logger.error({ err }, "Error closing embedded database");
+      }
+    }
+    process.exit(0);
+  };
+
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+  process.on("SIGHUP", () => void shutdown("SIGHUP"));
 }
 
 main().catch((err) => {

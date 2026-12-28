@@ -1,8 +1,12 @@
 import React, { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, RefreshCw, Printer, PackageSearch, Building2, ShoppingCart, FileDown } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useGetMe } from '@workspace/api-client-react';
+import { AlertTriangle, RefreshCw, Printer, PackageSearch, Building2, ShoppingCart } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { toast } from 'sonner';
 import { cn } from '../components/ui';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import { TO_ORDER_SHEET, findSheet, mapSheetRows } from '../lib/excelSheets';
 
 type ToOrderRow = {
   date: string;
@@ -113,6 +117,9 @@ function downloadExcel(rows: ToOrderRow[], supplierFilter: string) {
 }
 
 export default function ToOrder() {
+  const queryClient = useQueryClient();
+  const { data: me } = useGetMe();
+  const canImport = me?.role === 'admin' || me?.role === 'production';
   const { data = [], isLoading, isError, refetch, isFetching } = useQuery<ToOrderRow[]>({
     queryKey: ['to-order'],
     queryFn: fetchToOrder,
@@ -168,24 +175,37 @@ export default function ToOrder() {
         <p className="text-sm text-slate-500">
           Spare parts at or below buffer qty — driven by pending orders & current stock levels.
         </p>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={() => refetch()}
             disabled={isFetching}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-white hover:bg-slate-50 text-slate-700 transition-colors disabled:opacity-60"
+            className="flex items-center gap-1.5 px-3 py-2 text-sm border border-slate-300 rounded-md bg-white hover:bg-slate-50 text-slate-700 transition-colors disabled:opacity-60"
           >
             <RefreshCw className={cn("w-3.5 h-3.5", isFetching && "animate-spin")} /> Refresh
           </button>
-          <button
-            onClick={() => downloadExcel(filtered, supplierFilter)}
-            disabled={filtered.length === 0}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-emerald-400 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <FileDown className="w-3.5 h-3.5" /> Download Excel
-          </button>
+          <ExcelImportExport
+            title="To Order (Receive Stock)"
+            templateFilename="To-Order"
+            templateSheets={[TO_ORDER_SHEET]}
+            canImport={canImport}
+            importHint="Uploading a To Order sheet receives the listed quantities (To Order Qty or Received Qty) into Spare Parts stock and logs Stock In entries."
+            onExport={() => {
+              downloadExcel(filtered, supplierFilter);
+              toast.success('To Order list exported');
+            }}
+            onImport={async (wb) => {
+              const name = findSheet(wb.sheets, ['To Order']) ?? wb.sheetNames[0];
+              const rows = mapSheetRows(wb.sheets[name] ?? [], TO_ORDER_SHEET.aliases);
+              const res = await postImport('/api/to-order/import-stock', { rows });
+              queryClient.invalidateQueries({ queryKey: ['to-order'] });
+              queryClient.invalidateQueries({ queryKey: ['/api/spare-parts'] });
+              queryClient.invalidateQueries({ queryKey: ['/api/stock-activity'] });
+              return res;
+            }}
+          />
           <button
             onClick={() => window.print()}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 rounded-md bg-white hover:bg-slate-50 text-slate-700 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 text-sm border border-slate-300 rounded-md bg-white hover:bg-slate-50 text-slate-700 transition-colors"
           >
             <Printer className="w-3.5 h-3.5" /> Print
           </button>

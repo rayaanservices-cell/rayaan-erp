@@ -3,10 +3,14 @@ import { useGetExpenses, useGetExpensesSummary, useCreateExpense, useUpdateExpen
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button, Input, Label, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Card, CardContent, formatINR, formatDate, Badge } from '../components/ui';
 import { SlideOver } from '../components/SlideOver';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import { EXPENSES_SHEET, downloadWorkbook, findSheet, mapSheetRows, todayStamp } from '../lib/excelSheets';
 
 export default function Expenses() {
+  const queryClient = useQueryClient();
   const { data: expenses = [], isLoading } = useGetExpenses();
   const { data: summary = [] } = useGetExpensesSummary();
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -19,11 +23,34 @@ export default function Expenses() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h2 className="text-xl font-bold tracking-tight">Company Expenses</h2>
-        <Button onClick={() => handleOpenForm()}>
-          <Plus className="w-4 h-4 mr-2" /> Record Expense
-        </Button>
+        <div className="flex items-center gap-2">
+          <ExcelImportExport
+            title="Expenses"
+            templateFilename="Expenses"
+            templateSheets={[EXPENSES_SHEET]}
+            importHint="Required columns: Category and Amount. Date defaults to today if omitted."
+            onExport={() => {
+              downloadWorkbook(`Expenses-${todayStamp()}.xlsx`, [
+                { name: EXPENSES_SHEET.name, headers: EXPENSES_SHEET.headers, rows: EXPENSES_SHEET.toRows(expenses) },
+              ]);
+              toast.success('Expenses exported');
+            }}
+            onImport={async (wb) => {
+              const name = findSheet(wb.sheets, ['Expenses']) ?? wb.sheetNames[0];
+              const rows = mapSheetRows(wb.sheets[name] ?? [], EXPENSES_SHEET.aliases);
+              const res = await postImport('/api/expenses/import', { rows });
+              queryClient.invalidateQueries({ queryKey: getGetExpensesQueryKey() });
+              queryClient.invalidateQueries({ queryKey: getGetExpensesSummaryQueryKey() });
+              queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+              return res;
+            }}
+          />
+          <Button onClick={() => handleOpenForm()}>
+            <Plus className="w-4 h-4 mr-2" /> Record Expense
+          </Button>
+        </div>
       </div>
 
       <div className="flex gap-4 overflow-x-auto pb-2 custom-scrollbar">

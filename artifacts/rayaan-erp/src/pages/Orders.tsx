@@ -1,13 +1,16 @@
 import React, { useState, useMemo } from 'react';
 import {
   useGetOrders, useCreateOrder, useUpdateOrder, useDeleteOrder,
-  useGetMachines,
+  useGetMachines, useGetMe,
   getGetOrdersQueryKey, Order, OrderItem, OrderStatus, OrderInputStatus,
   type Machine,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { Plus, Edit2, Trash2, Search, ChevronDown, ChevronRight, X, AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import { ORDERS_SHEET, ORDER_ITEMS_SHEET, downloadWorkbook, findSheet, mapSheetRows, todayStamp } from '../lib/excelSheets';
 import {
   Button, Input, Label, Select, Table, TableHeader, TableBody, TableRow,
   TableHead, TableCell, Badge, Card, formatDate, cn,
@@ -105,6 +108,9 @@ function DeliveryDateCell({ dateStr }: { dateStr: string | null | undefined }) {
 }
 
 export default function Orders() {
+  const queryClient = useQueryClient();
+  const { data: me } = useGetMe();
+  const canWrite = me?.role === 'admin' || me?.role === 'production';
   const [search, setSearch] = useState('');
   const { data: orders = [], isLoading } = useGetOrders({ search: search || undefined });
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -124,15 +130,46 @@ export default function Orders() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input placeholder="Search orders or customer…" value={search}
             onChange={e => setSearch(e.target.value)} className="pl-9" />
         </div>
-        <Button onClick={() => openForm()}>
-          <Plus className="w-4 h-4 mr-2" /> New Order
-        </Button>
+        <div className="flex items-center gap-2">
+          <ExcelImportExport
+            title="Orders"
+            templateFilename="Orders"
+            templateSheets={[ORDERS_SHEET, ORDER_ITEMS_SHEET]}
+            canImport={canWrite}
+            importHint="Include Orders sheet plus optional Order Items sheet linked by Order No. Bulk import does not auto-deduct spare-part stock."
+            onExport={async () => {
+              const res = await fetch('/api/orders', { credentials: 'include' });
+              if (!res.ok) throw new Error('Failed to export orders');
+              const all = await res.json();
+              downloadWorkbook(`Orders-${todayStamp()}.xlsx`, [
+                { name: ORDERS_SHEET.name, headers: ORDERS_SHEET.headers, rows: ORDERS_SHEET.toRows(all) },
+                { name: ORDER_ITEMS_SHEET.name, headers: ORDER_ITEMS_SHEET.headers, rows: ORDER_ITEMS_SHEET.toRows(all) },
+              ]);
+              toast.success('Orders exported (2 sheets)');
+            }}
+            onImport={async (wb) => {
+              const oSheet = findSheet(wb.sheets, ['Orders']) ?? wb.sheetNames[0];
+              const iSheet = findSheet(wb.sheets, ['Order Items', 'Items']);
+              const res = await postImport('/api/orders/import', {
+                orders: oSheet ? mapSheetRows(wb.sheets[oSheet] ?? [], ORDERS_SHEET.aliases) : [],
+                items: iSheet ? mapSheetRows(wb.sheets[iSheet] ?? [], ORDER_ITEMS_SHEET.aliases) : [],
+              });
+              queryClient.invalidateQueries({ queryKey: getGetOrdersQueryKey() });
+              queryClient.invalidateQueries({ queryKey: ['to-order'] });
+              queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+              return res;
+            }}
+          />
+          <Button onClick={() => openForm()}>
+            <Plus className="w-4 h-4 mr-2" /> New Order
+          </Button>
+        </div>
       </div>
 
       <Card className="overflow-hidden">

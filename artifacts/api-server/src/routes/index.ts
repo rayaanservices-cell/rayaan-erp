@@ -19,6 +19,7 @@ import rolePermissionsRouter from "./rolePermissions";
 import crmRouter from "./crm";
 import hrRouter from "./hr";
 import eventsRouter from "./events";
+import dataImportRouter from "./dataImport";
 
 const router: IRouter = Router();
 
@@ -26,6 +27,7 @@ router.use(healthRouter);
 router.use(authRouter);
 router.use(usersRouter);
 router.use(rolePermissionsRouter);
+router.use(dataImportRouter);
 router.use(ordersRouter);
 router.use(productionRouter);
 router.use(dispatchRouter);

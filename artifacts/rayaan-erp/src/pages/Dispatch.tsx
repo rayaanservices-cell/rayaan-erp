@@ -6,11 +6,14 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Plus, Edit2, Trash2, Truck, Clock, CheckCircle2 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   Button, Input, Label, Select, Table, TableHeader, TableBody, TableRow,
   TableHead, TableCell, Badge, Card, formatDate, cn,
 } from '../components/ui';
 import { SlideOver } from '../components/SlideOver';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import { DISPATCH_SHEET, downloadWorkbook, findSheet, mapSheetRows, todayStamp } from '../lib/excelSheets';
 
 type DispatchStatus = 'InProduction' | 'Waiting' | 'Dispatched' | string;
 
@@ -126,9 +129,30 @@ export default function Dispatch() {
             </button>
           ))}
         </div>
-        <Button onClick={() => handleOpenForm()}>
-          <Plus className="w-4 h-4 mr-2" /> Manual Entry
-        </Button>
+        <div className="flex items-center gap-2">
+          <ExcelImportExport
+            title="Dispatch Register"
+            templateFilename="Dispatch"
+            templateSheets={[DISPATCH_SHEET]}
+            importHint="Matches existing entries by Order No + Customer + Product. New entries are created automatically."
+            onExport={() => {
+              downloadWorkbook(`Dispatch-${todayStamp()}.xlsx`, [
+                { name: DISPATCH_SHEET.name, headers: DISPATCH_SHEET.headers, rows: DISPATCH_SHEET.toRows(items) },
+              ]);
+              toast.success('Dispatch register exported');
+            }}
+            onImport={async (wb) => {
+              const name = findSheet(wb.sheets, ['Dispatch']) ?? wb.sheetNames[0];
+              const rows = mapSheetRows(wb.sheets[name] ?? [], DISPATCH_SHEET.aliases);
+              const res = await postImport('/api/dispatch/import', { rows });
+              queryClient.invalidateQueries({ queryKey: getGetDispatchItemsQueryKey() });
+              return res;
+            }}
+          />
+          <Button onClick={() => handleOpenForm()}>
+            <Plus className="w-4 h-4 mr-2" /> Manual Entry
+          </Button>
+        </div>
       </div>
 
       <Card className="overflow-hidden">

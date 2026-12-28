@@ -3,10 +3,14 @@ import { useGetUsers, useCreateUser, useUpdateUser, useDeleteUser, getGetUsersQu
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button, Input, Label, Select, Table, TableHeader, TableBody, TableRow, TableHead, TableCell, Badge, Card, formatDate } from '../components/ui';
 import { SlideOver } from '../components/SlideOver';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import { USERS_SHEET, downloadWorkbook, findSheet, mapSheetRows, todayStamp } from '../lib/excelSheets';
 
 export default function Users() {
+  const queryClient = useQueryClient();
   const { data: users = [], isLoading } = useGetUsers();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<User | null>(null);
@@ -18,11 +22,32 @@ export default function Users() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h2 className="text-xl font-bold tracking-tight">System Users</h2>
-        <Button onClick={() => handleOpenForm()}>
-          <Plus className="w-4 h-4 mr-2" /> Add User
-        </Button>
+        <div className="flex items-center gap-2">
+          <ExcelImportExport
+            title="Users"
+            templateFilename="Users"
+            templateSheets={[USERS_SHEET]}
+            importHint="Password column is required when creating brand-new user accounts."
+            onExport={() => {
+              downloadWorkbook(`Users-${todayStamp()}.xlsx`, [
+                { name: USERS_SHEET.name, headers: USERS_SHEET.headers, rows: USERS_SHEET.toRows(users) },
+              ]);
+              toast.success('Users exported');
+            }}
+            onImport={async (wb) => {
+              const name = findSheet(wb.sheets, ['Users']) ?? wb.sheetNames[0];
+              const rows = mapSheetRows(wb.sheets[name] ?? [], USERS_SHEET.aliases);
+              const res = await postImport('/api/users/import', { rows });
+              queryClient.invalidateQueries({ queryKey: getGetUsersQueryKey() });
+              return res;
+            }}
+          />
+          <Button onClick={() => handleOpenForm()}>
+            <Plus className="w-4 h-4 mr-2" /> Add User
+          </Button>
+        </div>
       </div>
 
       <Card className="overflow-hidden">

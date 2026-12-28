@@ -1,7 +1,11 @@
 import React from 'react';
-import { useGetStockActivity } from '@workspace/api-client-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useGetStockActivity, useGetMe, getGetStockActivityQueryKey } from '@workspace/api-client-react';
+import { toast } from 'sonner';
 import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui';
 import { TrendingUp, TrendingDown, SlidersHorizontal, Activity } from 'lucide-react';
+import { ExcelImportExport, postImport } from '../components/ExcelImportExport';
+import { STOCK_ACTIVITY_SHEET, downloadWorkbook, findSheet, mapSheetRows, todayStamp } from '../lib/excelSheets';
 
 type StockActivity = {
   id: number; actionType: string; partId?: number | null;
@@ -21,6 +25,9 @@ function formatTs(iso: string) {
 }
 
 export default function StockActivity() {
+  const queryClient = useQueryClient();
+  const { data: me } = useGetMe();
+  const canImport = me?.role === 'admin' || me?.role === 'production';
   const { data: logs = [], isLoading } = useGetStockActivity();
 
   if (isLoading) return <div className="flex items-center justify-center h-full">Loading...</div>;
@@ -28,12 +35,35 @@ export default function StockActivity() {
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-xl shadow-sm border border-slate-100">
-        <div className="flex items-center gap-3 p-5 border-b border-slate-100">
-          <div className="p-2 rounded-lg bg-violet-50"><Activity className="w-4 h-4 text-violet-500" /></div>
-          <div>
-            <h3 className="font-semibold text-slate-800">Stock Activity Log</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Last 200 stock movements, most recent first</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5 border-b border-slate-100">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-violet-50"><Activity className="w-4 h-4 text-violet-500" /></div>
+            <div>
+              <h3 className="font-semibold text-slate-800">Stock Activity Log</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">Last 200 stock movements, most recent first</p>
+            </div>
           </div>
+          <ExcelImportExport
+            compact
+            title="Stock Activity"
+            templateFilename="Stock-Activity"
+            templateSheets={[STOCK_ACTIVITY_SHEET]}
+            canImport={canImport}
+            importHint="Imports historical stock movement log rows (does not alter current stock quantities)."
+            onExport={() => {
+              downloadWorkbook(`Stock-Activity-${todayStamp()}.xlsx`, [
+                { name: STOCK_ACTIVITY_SHEET.name, headers: STOCK_ACTIVITY_SHEET.headers, rows: STOCK_ACTIVITY_SHEET.toRows(logs as StockActivity[]) },
+              ]);
+              toast.success('Stock Activity exported');
+            }}
+            onImport={async (wb) => {
+              const name = findSheet(wb.sheets, ['Stock Activity']) ?? wb.sheetNames[0];
+              const rows = mapSheetRows(wb.sheets[name] ?? [], STOCK_ACTIVITY_SHEET.aliases);
+              const res = await postImport('/api/stock-activity/import', { rows });
+              queryClient.invalidateQueries({ queryKey: getGetStockActivityQueryKey() });
+              return res;
+            }}
+          />
         </div>
         <Table>
           <TableHeader>
