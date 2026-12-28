@@ -1,0 +1,2094 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: Rayaan Factory ERP API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+  - name: auth
+  - name: users
+  - name: dashboard
+  - name: orders
+  - name: production
+  - name: dispatch
+  - name: customerPayments
+  - name: expenses
+  - name: vendorLedger
+  - name: gst
+  - name: spareParts
+  - name: machines
+  - name: stockActivity
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Invalid credentials
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      responses:
+        "200":
+          description: OK
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Not authenticated
+
+  /users:
+    get:
+      operationId: getUsers
+      tags: [users]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+    post:
+      operationId: createUser
+      tags: [users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{id}:
+    patch:
+      operationId: updateUser
+      tags: [users]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+    delete:
+      operationId: deleteUser
+      tags: [users]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /orders:
+    get:
+      operationId: getOrders
+      tags: [orders]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+    patch:
+      operationId: updateOrder
+      tags: [orders]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+    delete:
+      operationId: deleteOrder
+      tags: [orders]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /production:
+    get:
+      operationId: getProductionItems
+      tags: [production]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductionItem"
+    post:
+      operationId: createProductionItem
+      tags: [production]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductionItemInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductionItem"
+
+  /production/{id}:
+    patch:
+      operationId: updateProductionItem
+      tags: [production]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductionItemInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductionItem"
+    delete:
+      operationId: deleteProductionItem
+      tags: [production]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /dispatch:
+    get:
+      operationId: getDispatchItems
+      tags: [dispatch]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DispatchItem"
+    post:
+      operationId: createDispatchItem
+      tags: [dispatch]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DispatchItemInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DispatchItem"
+
+  /dispatch/{id}:
+    patch:
+      operationId: updateDispatchItem
+      tags: [dispatch]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DispatchItemInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DispatchItem"
+    delete:
+      operationId: deleteDispatchItem
+      tags: [dispatch]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /customer-payments:
+    get:
+      operationId: getCustomerPayments
+      tags: [customerPayments]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomerPayment"
+    post:
+      operationId: createCustomerPayment
+      tags: [customerPayments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerPaymentInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayment"
+
+  /customer-payments/{id}:
+    patch:
+      operationId: updateCustomerPayment
+      tags: [customerPayments]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerPaymentInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayment"
+    delete:
+      operationId: deleteCustomerPayment
+      tags: [customerPayments]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /expenses:
+    get:
+      operationId: getExpenses
+      tags: [expenses]
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: month
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Expense"
+    post:
+      operationId: createExpense
+      tags: [expenses]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpenseInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Expense"
+
+  /expenses/{id}:
+    patch:
+      operationId: updateExpense
+      tags: [expenses]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpenseInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Expense"
+    delete:
+      operationId: deleteExpense
+      tags: [expenses]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /expenses/summary:
+    get:
+      operationId: getExpensesSummary
+      tags: [expenses]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExpenseSummary"
+
+  /vendor-ledger:
+    get:
+      operationId: getVendorLedger
+      tags: [vendorLedger]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: vendor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VendorLedgerEntry"
+    post:
+      operationId: createVendorLedgerEntry
+      tags: [vendorLedger]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorLedgerInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorLedgerEntry"
+
+  /vendor-ledger/{id}:
+    patch:
+      operationId: updateVendorLedgerEntry
+      tags: [vendorLedger]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorLedgerInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorLedgerEntry"
+    delete:
+      operationId: deleteVendorLedgerEntry
+      tags: [vendorLedger]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /gst-entries:
+    get:
+      operationId: getGstEntries
+      tags: [gst]
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+        - name: month
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GstEntry"
+    post:
+      operationId: createGstEntry
+      tags: [gst]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GstEntryInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GstEntry"
+
+  /gst-entries/{id}:
+    patch:
+      operationId: updateGstEntry
+      tags: [gst]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GstEntryInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GstEntry"
+    delete:
+      operationId: deleteGstEntry
+      tags: [gst]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /spare-parts:
+    get:
+      operationId: getSpareParts
+      tags: [spareParts]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SparePart"
+    post:
+      operationId: postSpareParts
+      tags: [spareParts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SparePartInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SparePart"
+
+  /spare-parts/{id}:
+    patch:
+      operationId: patchSparePartsId
+      tags: [spareParts]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SparePartInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SparePart"
+    delete:
+      operationId: deleteSparePartsId
+      tags: [spareParts]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /spare-parts/{id}/adjust:
+    post:
+      operationId: postSparePartsIdAdjust
+      tags: [spareParts]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockAdjustInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SparePart"
+
+  /machines:
+    get:
+      operationId: getMachines
+      tags: [machines]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Machine"
+    post:
+      operationId: postMachines
+      tags: [machines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MachineInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Machine"
+
+  /machines/{id}:
+    patch:
+      operationId: patchMachinesId
+      tags: [machines]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MachineInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Machine"
+    delete:
+      operationId: deleteMachinesId
+      tags: [machines]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /stock-activity:
+    get:
+      operationId: getStockActivity
+      tags: [stockActivity]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StockActivity"
+
+  /hr/employees:
+    get:
+      operationId: getHrEmployees
+      tags: [hr]
+      responses:
+        "200":
+          description: Employee master records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HrEmployee"
+    post:
+      operationId: createHrEmployee
+      tags: [hr]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HrEmployeeInput"
+      responses:
+        "201":
+          description: Employee created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HrEmployee"
+  /hr/employees/{id}:
+    patch:
+      operationId: updateHrEmployee
+      tags: [hr]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HrEmployeeUpdate"
+      responses:
+        "200":
+          description: Employee updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HrEmployee"
+  /hr/salary-increments:
+    get:
+      operationId: getHrSalaryIncrements
+      tags: [hr]
+      responses:
+        "200":
+          description: Salary history and scheduled increments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HrSalaryIncrement"
+    post:
+      operationId: createHrSalaryIncrement
+      tags: [hr]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HrSalaryIncrementInput"
+      responses:
+        "201":
+          description: Salary increment scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HrSalaryIncrement"
+  /hr/salary-increments/{id}:
+    patch:
+      operationId: updateHrSalaryIncrement
+      tags: [hr]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HrSalaryIncrementUpdate"
+      responses:
+        "200":
+          description: Salary increment updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HrSalaryIncrement"
+    delete:
+      operationId: deleteHrSalaryIncrement
+      tags: [hr]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Future increment cancelled
+  /hr/payroll:
+    get:
+      operationId: getHrPayroll
+      tags: [hr]
+      parameters:
+        - name: month
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+      responses:
+        "200":
+          description: Monthly payroll with attendance, overtime, and dated payments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HrPayrollRow"
+  /hr/payroll/{employeeId}:
+    put:
+      operationId: upsertHrPayroll
+      tags: [hr]
+      parameters:
+        - name: employeeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HrPayrollInput"
+      responses:
+        "200":
+          description: Monthly attendance and payroll settings saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HrPayrollRow"
+  /hr/salary-payments:
+    post:
+      operationId: createHrSalaryPayment
+      tags: [hr]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HrSalaryPaymentInput"
+      responses:
+        "201":
+          description: Salary payment recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HrSalaryPayment"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+
+    LoginInput:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+
+    AuthUser:
+      type: object
+      required: [id, username, role, name]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, accounts, production, sales]
+
+    User:
+      type: object
+      required: [id, username, name, role, createdAt]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, accounts, production, sales]
+        createdAt:
+          type: string
+
+    UserInput:
+      type: object
+      required: [username, password, name, role]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, accounts, production, sales]
+
+    UserUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        role:
+          type: string
+          enum: [admin, accounts, production, sales]
+        password:
+          type: string
+
+    DashboardSummary:
+      type: object
+      required: [totalOrders, pendingOrders, inProductionOrders, dispatchedOrders, completedOrders, overdueOrders, totalRevenue, totalExpenses, netProfit, customerOutstanding, vendorOutstanding, totalVendorBills, lowStockCount, totalSparePartsCount, pendingDispatch, totalDispatched, recentOrders, expenseByCategory, monthlyRevenue]
+      properties:
+        totalOrders:
+          type: integer
+        pendingOrders:
+          type: integer
+        inProductionOrders:
+          type: integer
+        dispatchedOrders:
+          type: integer
+        completedOrders:
+          type: integer
+        overdueOrders:
+          type: integer
+        totalRevenue:
+          type: number
+        totalExpenses:
+          type: number
+        netProfit:
+          type: number
+        customerOutstanding:
+          type: number
+        vendorOutstanding:
+          type: number
+        totalVendorBills:
+          type: number
+        lowStockCount:
+          type: integer
+        totalSparePartsCount:
+          type: integer
+        pendingDispatch:
+          type: integer
+        totalDispatched:
+          type: integer
+        recentOrders:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        expenseByCategory:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpenseSummary"
+        monthlyRevenue:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthlyRevenue"
+
+    MonthlyRevenue:
+      type: object
+      required: [month, revenue, expenses]
+      properties:
+        month:
+          type: string
+        revenue:
+          type: number
+        expenses:
+          type: number
+
+    OrderItem:
+      type: object
+      required: [id, orderId, product, qty]
+      properties:
+        id:
+          type: integer
+        orderId:
+          type: integer
+        product:
+          type: string
+        qty:
+          type: number
+        cutting:
+          type: ["number", "null"]
+        fabrication:
+          type: ["number", "null"]
+        painting:
+          type: ["number", "null"]
+        assembly:
+          type: ["number", "null"]
+        delivery:
+          type: ["number", "null"]
+        remarks:
+          type: ["string", "null"]
+
+    OrderItemInput:
+      type: object
+      required: [product, qty]
+      properties:
+        id:
+          type: ["integer", "null"]
+        product:
+          type: string
+        qty:
+          type: number
+        cutting:
+          type: ["number", "null"]
+        fabrication:
+          type: ["number", "null"]
+        painting:
+          type: ["number", "null"]
+        assembly:
+          type: ["number", "null"]
+        delivery:
+          type: ["number", "null"]
+        remarks:
+          type: ["string", "null"]
+
+    Order:
+      type: object
+      required: [id, customerName, status, createdAt, items]
+      properties:
+        id:
+          type: integer
+        priority:
+          type: ["integer", "null"]
+        orderNo:
+          type: ["string", "null"]
+        customerName:
+          type: string
+        expectedDeliveryDate:
+          type: ["string", "null"]
+        orderReceived:
+          type: string
+        advanceReceived:
+          type: string
+        status:
+          type: string
+          enum: [Pending, InProduction, Dispatched, Completed, Cancelled]
+        remarks:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+
+    OrderInput:
+      type: object
+      required: [customerName, items]
+      properties:
+        priority:
+          type: ["integer", "null"]
+        orderNo:
+          type: ["string", "null"]
+        customerName:
+          type: string
+        expectedDeliveryDate:
+          type: ["string", "null"]
+        orderReceived:
+          type: string
+        advanceReceived:
+          type: string
+        status:
+          type: string
+          enum: [Pending, InProduction, Dispatched, Completed, Cancelled]
+        remarks:
+          type: ["string", "null"]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItemInput"
+
+    InvoiceItem:
+      type: object
+      required: [id, invoiceId, item, qty, unitRate, price, gstRate, gstAmount, total]
+      properties:
+        id:
+          type: integer
+        invoiceId:
+          type: integer
+        item:
+          type: string
+        qty:
+          type: number
+        unitRate:
+          type: number
+        price:
+          type: number
+        gstRate:
+          type: number
+        gstAmount:
+          type: number
+        total:
+          type: number
+
+    InvoiceItemInput:
+      type: object
+      required: [item, qty, unitRate, gstRate]
+      properties:
+        id:
+          type: ["integer", "null"]
+        item:
+          type: string
+        qty:
+          type: number
+        unitRate:
+          type: number
+        gstRate:
+          type: number
+
+    CustomerPayment:
+      type: object
+      required: [id, invoiceNo, customerName, subTotal, gstTotal, totalAmount, amtReceived, balanceDue, paymentStatus, createdAt, items]
+      properties:
+        id:
+          type: integer
+        invoiceNo:
+          type: string
+        customerName:
+          type: string
+        invoiceDate:
+          type: ["string", "null"]
+        dueDate:
+          type: ["string", "null"]
+        subTotal:
+          type: number
+        gstTotal:
+          type: number
+        totalAmount:
+          type: number
+        amtReceived:
+          type: number
+        balanceDue:
+          type: number
+        paymentStatus:
+          type: string
+          enum: [Paid, Partial, Overdue, Pending]
+        remarks:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceItem"
+
+    CustomerPaymentInput:
+      type: object
+      required: [invoiceNo, customerName, items]
+      properties:
+        invoiceNo:
+          type: string
+        customerName:
+          type: string
+        invoiceDate:
+          type: ["string", "null"]
+        dueDate:
+          type: ["string", "null"]
+        amtReceived:
+          type: number
+        paymentStatus:
+          type: string
+          enum: [Paid, Partial, Overdue, Pending]
+        remarks:
+          type: ["string", "null"]
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceItemInput"
+
+    ProductionItem:
+      type: object
+      required: [id, orderNo, product, qtyToProduce, completionPct, status, createdAt]
+      properties:
+        id:
+          type: integer
+        orderNo:
+          type: string
+        product:
+          type: string
+        qtyToProduce:
+          type: number
+        productionStart:
+          type: ["string", "null"]
+        expectedEnd:
+          type: ["string", "null"]
+        completionPct:
+          type: number
+        status:
+          type: string
+          enum: [NotStarted, InProgress, Completed, OnHold]
+        remarks:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    ProductionItemInput:
+      type: object
+      required: [orderNo, product, qtyToProduce]
+      properties:
+        orderNo:
+          type: string
+        product:
+          type: string
+        qtyToProduce:
+          type: number
+        productionStart:
+          type: ["string", "null"]
+        expectedEnd:
+          type: ["string", "null"]
+        completionPct:
+          type: number
+        status:
+          type: string
+          enum: [NotStarted, InProgress, Completed, OnHold]
+        remarks:
+          type: ["string", "null"]
+
+    DispatchItem:
+      type: object
+      required: [id, orderNo, customerName, product, qtyDispatched, createdAt]
+      properties:
+        id:
+          type: integer
+        dispatchDate:
+          type: ["string", "null"]
+        orderNo:
+          type: string
+        customerName:
+          type: string
+        product:
+          type: string
+        qtyDispatched:
+          type: number
+        vehicleTransporter:
+          type: ["string", "null"]
+        lrDocketNo:
+          type: ["string", "null"]
+        deliveryStatus:
+          type: string
+          enum: [Pending, InTransit, Delivered, Returned]
+        remarks:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    DispatchItemInput:
+      type: object
+      required: [orderNo, customerName, product, qtyDispatched]
+      properties:
+        dispatchDate:
+          type: ["string", "null"]
+        orderNo:
+          type: string
+        customerName:
+          type: string
+        product:
+          type: string
+        qtyDispatched:
+          type: number
+        vehicleTransporter:
+          type: ["string", "null"]
+        lrDocketNo:
+          type: ["string", "null"]
+        deliveryStatus:
+          type: string
+          enum: [Pending, InTransit, Delivered, Returned]
+        remarks:
+          type: ["string", "null"]
+
+    Expense:
+      type: object
+      required: [id, date, category, amount, createdAt]
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+        category:
+          type: string
+        company:
+          type: ["string", "null"]
+        invNo:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        amount:
+          type: number
+        paidBy:
+          type: ["string", "null"]
+        remarks:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    ExpenseInput:
+      type: object
+      required: [date, category, amount]
+      properties:
+        date:
+          type: string
+        category:
+          type: string
+        company:
+          type: ["string", "null"]
+        invNo:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        amount:
+          type: number
+        paidBy:
+          type: ["string", "null"]
+        remarks:
+          type: ["string", "null"]
+
+    ExpenseSummary:
+      type: object
+      required: [category, total]
+      properties:
+        category:
+          type: string
+        total:
+          type: number
+        month:
+          type: ["string", "null"]
+
+    VendorLedgerEntry:
+      type: object
+      required: [id, vendorName, billAmt, amtPaid, balanceDue, paymentStatus, createdAt]
+      properties:
+        id:
+          type: integer
+        date:
+          type: ["string", "null"]
+        vendorName:
+          type: string
+        billNo:
+          type: ["string", "null"]
+        itemPurchased:
+          type: ["string", "null"]
+        qty:
+          type: ["number", "null"]
+        unit:
+          type: ["string", "null"]
+        rate:
+          type: ["number", "null"]
+        billAmt:
+          type: number
+        amtPaid:
+          type: number
+        balanceDue:
+          type: number
+        dueDate:
+          type: ["string", "null"]
+        daysOverdue:
+          type: ["integer", "null"]
+        paymentStatus:
+          type: string
+          enum: [Paid, Partial, Overdue, Pending]
+        remarks:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    VendorLedgerInput:
+      type: object
+      required: [vendorName, billAmt]
+      properties:
+        date:
+          type: ["string", "null"]
+        vendorName:
+          type: string
+        billNo:
+          type: ["string", "null"]
+        itemPurchased:
+          type: ["string", "null"]
+        qty:
+          type: ["number", "null"]
+        unit:
+          type: ["string", "null"]
+        rate:
+          type: ["number", "null"]
+        billAmt:
+          type: number
+        amtPaid:
+          type: number
+        balanceDue:
+          type: number
+        dueDate:
+          type: ["string", "null"]
+        paymentStatus:
+          type: string
+          enum: [Paid, Partial, Overdue, Pending]
+        remarks:
+          type: ["string", "null"]
+
+    GstEntry:
+      type: object
+      required: [id, entryType, invoiceNo, customerVendor, taxableAmount, createdAt]
+      properties:
+        id:
+          type: integer
+        entryType:
+          type: string
+          enum: [SALES, PURCHASE]
+        invoiceNo:
+          type: string
+        date:
+          type: ["string", "null"]
+        month:
+          type: ["integer", "null"]
+        customerVendor:
+          type: string
+        transactionType:
+          type: string
+          enum: [Local, Interstate]
+        taxableAmount:
+          type: number
+        gstRate:
+          type: number
+        cgst:
+          type: number
+        sgst:
+          type: number
+        igst:
+          type: number
+        totalGst:
+          type: number
+        invoiceTotal:
+          type: number
+        remarks:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    GstEntryInput:
+      type: object
+      required: [entryType, invoiceNo, customerVendor, taxableAmount, gstRate]
+      properties:
+        entryType:
+          type: string
+          enum: [SALES, PURCHASE]
+        invoiceNo:
+          type: string
+        date:
+          type: ["string", "null"]
+        month:
+          type: ["integer", "null"]
+        customerVendor:
+          type: string
+        transactionType:
+          type: string
+          enum: [Local, Interstate]
+        taxableAmount:
+          type: number
+        gstRate:
+          type: number
+        cgst:
+          type: number
+        sgst:
+          type: number
+        igst:
+          type: number
+        totalGst:
+          type: number
+        invoiceTotal:
+          type: number
+        remarks:
+          type: ["string", "null"]
+
+    SparePart:
+      type: object
+      required: [id, partName, category, inStock, unit, alertAt, rate, gstPercent, status, createdAt]
+      properties:
+        id:
+          type: integer
+        partName:
+          type: string
+        category:
+          type: string
+        inStock:
+          type: number
+        unit:
+          type: string
+        alertAt:
+          type: number
+        supplier:
+          type: ["string", "null"]
+        rate:
+          type: number
+        gstPercent:
+          type: number
+        totalPerUnit:
+          type: number
+        status:
+          type: string
+          enum: [OK, Low, Out]
+        remarks:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    SparePartInput:
+      type: object
+      required: [partName, category]
+      properties:
+        partName:
+          type: string
+        category:
+          type: string
+        inStock:
+          type: number
+        unit:
+          type: string
+        alertAt:
+          type: number
+        supplier:
+          type: ["string", "null"]
+        rate:
+          type: number
+        gstPercent:
+          type: number
+        remarks:
+          type: ["string", "null"]
+
+    CsvImportResult:
+      type: object
+      required: [rows, newCount, updatedCount]
+      properties:
+        rows:
+          type: integer
+        newCount:
+          type: integer
+        updatedCount:
+          type: integer
+
+    CsvImportLog:
+      type: object
+      required: [id, importedAt, rows, newCount, updatedCount]
+      properties:
+        id:
+          type: integer
+        importedAt:
+          type: string
+        rows:
+          type: integer
+        newCount:
+          type: integer
+        updatedCount:
+          type: integer
+        note:
+          type: ["string", "null"]
+
+    StockAdjustInput:
+
+      type: object
+      required: [delta]
+      properties:
+        delta:
+          type: number
+        actionType:
+          type: string
+        remarks:
+          type: ["string", "null"]
+
+    Machine:
+      type: object
+      required: [id, machineName, status, createdAt]
+      properties:
+        id:
+          type: integer
+        machineName:
+          type: string
+        machineType:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [Active, Inactive, "Under Maintenance"]
+        notes:
+          type: ["string", "null"]
+        createdBy:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    MachineInput:
+      type: object
+      required: [machineName]
+      properties:
+        machineName:
+          type: string
+        machineType:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [Active, Inactive, "Under Maintenance"]
+        notes:
+          type: ["string", "null"]
+        createdBy:
+          type: ["string", "null"]
+
+    StockActivity:
+      type: object
+      required: [id, actionType, partName, quantity, previousStock, newStock, createdAt]
+      properties:
+        id:
+          type: integer
+        actionType:
+          type: string
+        partId:
+          type: ["integer", "null"]
+        partName:
+          type: string
+        quantity:
+          type: number
+        previousStock:
+          type: number
+        newStock:
+          type: number
+        performedBy:
+          type: ["string", "null"]
+        remarks:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    HrEmployee:
+      type: object
+      required: [id, name, monthlySalary, dateOfJoining, lastWorkingDay, isActive, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: ["string", "null"]
+        monthlySalary:
+          type: number
+        dateOfJoining:
+          type: ["string", "null"]
+          format: date
+        lastWorkingDay:
+          type: ["string", "null"]
+          format: date
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    HrEmployeeInput:
+      type: object
+      required: [name, monthlySalary, dateOfJoining]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        phone:
+          type: ["string", "null"]
+        monthlySalary:
+          type: number
+          minimum: 0
+        dateOfJoining:
+          type: string
+          format: date
+        lastWorkingDay:
+          type: ["string", "null"]
+          format: date
+
+    HrEmployeeUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+        phone:
+          type: ["string", "null"]
+        dateOfJoining:
+          type: ["string", "null"]
+          format: date
+        lastWorkingDay:
+          type: ["string", "null"]
+          format: date
+        isActive:
+          type: boolean
+
+    HrSalaryIncrement:
+      type: object
+      required: [id, employeeId, employeeName, effectiveDate, monthlySalary, note, createdAt]
+      properties:
+        id:
+          type: integer
+        employeeId:
+          type: integer
+        employeeName:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+        monthlySalary:
+          type: number
+        note:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    HrSalaryIncrementInput:
+      type: object
+      required: [employeeId, effectiveDate, monthlySalary]
+      properties:
+        employeeId:
+          type: integer
+          minimum: 1
+        effectiveDate:
+          type: string
+          format: date
+        monthlySalary:
+          type: number
+          exclusiveMinimum: 0
+        note:
+          type: ["string", "null"]
+
+    HrSalaryIncrementUpdate:
+      type: object
+      properties:
+        effectiveDate:
+          type: string
+          format: date
+        monthlySalary:
+          type: number
+          exclusiveMinimum: 0
+        note:
+          type: ["string", "null"]
+
+    HrSalaryPayment:
+      type: object
+      required: [id, employeeId, month, paymentDate, amount, paymentType, createdAt]
+      properties:
+        id:
+          type: integer
+        employeeId:
+          type: integer
+        month:
+          type: string
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+        paymentDate:
+          type: string
+          format: date
+        amount:
+          type: number
+        paymentType:
+          type: string
+          enum: [advance, partial, salary]
+        note:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    HrSalaryPaymentInput:
+      type: object
+      required: [employeeId, month, paymentDate, amount, paymentType]
+      properties:
+        employeeId:
+          type: integer
+          minimum: 1
+        month:
+          type: string
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+        paymentDate:
+          type: string
+          format: date
+        amount:
+          type: number
+          exclusiveMinimum: 0
+        paymentType:
+          type: string
+          enum: [advance, partial, salary]
+        note:
+          type: ["string", "null"]
+
+    HrPayrollInput:
+      type: object
+      required: [month, absentDays, overtimeHours, otherExpenses]
+      properties:
+        month:
+          type: string
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+        absentDays:
+          type: integer
+          minimum: 0
+        overtimeHours:
+          type: number
+          minimum: 0
+          maximum: 744
+        otherExpenses:
+          type: number
+          minimum: 0
+          maximum: 9999999999.99
+
+    HrPayrollRow:
+      type: object
+      required:
+        - employeeId
+        - name
+        - monthlySalary
+        - month
+        - calendarDays
+        - employmentDays
+        - dateOfJoining
+        - lastWorkingDay
+        - absentDays
+        - overtimeHours
+        - dailyRate
+        - hourlyRate
+        - absenceDeduction
+        - salaryAfterAbsence
+        - overtimePay
+        - otherExpenses
+        - totalPayable
+        - paidTotal
+        - balanceDue
+        - payments
+      properties:
+        employeeId:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: ["string", "null"]
+        monthlySalary:
+          type: number
+        month:
+          type: string
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+        calendarDays:
+          type: integer
+        employmentDays:
+          type: integer
+        dateOfJoining:
+          type: ["string", "null"]
+          format: date
+        lastWorkingDay:
+          type: ["string", "null"]
+          format: date
+        absentDays:
+          type: integer
+        overtimeHours:
+          type: number
+        dailyRate:
+          type: number
+        hourlyRate:
+          type: number
+        absenceDeduction:
+          type: number
+        salaryAfterAbsence:
+          type: number
+        overtimePay:
+          type: number
+        otherExpenses:
+          type: number
+        totalPayable:
+          type: number
+        paidTotal:
+          type: number
+        balanceDue:
+          type: number
+        isActive:
+          type: boolean
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/HrSalaryPayment"

@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Rayaan Factory ERP"
+version = "1.0.0"
+id = "artifacts/rayaan-erp"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 26175
+
+[services.development]
+run = "pnpm --filter @workspace/rayaan-erp run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/rayaan-erp", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/rayaan-erp/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "26175"
+BASE_PATH = "/"

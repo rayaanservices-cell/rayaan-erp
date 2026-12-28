@@ -1,0 +1,19 @@
+kind = "design-system"
+previewPath = "/rayaan-factory-ds/"
+title = "Rayaan Factory ERP Design System"
+description = "A reusable design system extracted from the Rayaan Factory ERP, including the official Rayaan Trading & Services logo, the ERP's visual tokens, and its shared interface components."
+version = "1.0.0"
+id = "artifacts/rayaan-factory-ds"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/rayaan-factory-ds/" ]
+localPort = 21516
+
+[services.development]
+run = "pnpm --filter @workspace/rayaan-factory-ds run dev"
+
+[services.env]
+PORT = "21516"
+BASE_PATH = "/rayaan-factory-ds/"

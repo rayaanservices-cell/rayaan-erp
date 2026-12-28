@@ -1,0 +1,46 @@
+import { Router, type IRouter } from "express";
+import healthRouter from "./health";
+import authRouter from "./auth";
+import usersRouter from "./users";
+import ordersRouter from "./orders";
+import productionRouter from "./production";
+import dispatchRouter from "./dispatch";
+import customerPaymentsRouter from "./customerPayments";
+import expensesRouter from "./expenses";
+import vendorLedgerRouter from "./vendorLedger";
+import gstRouter from "./gst";
+import dashboardRouter from "./dashboard";
+import sparePartsRouter from "./spareParts";
+import importCsvRouter from "./importCsv";
+import machinesRouter from "./machines";
+import stockActivityRouter from "./stockActivity";
+import toOrderRouter from "./toOrder";
+import rolePermissionsRouter from "./rolePermissions";
+import crmRouter from "./crm";
+import hrRouter from "./hr";
+import eventsRouter from "./events";
+
+const router: IRouter = Router();
+
+router.use(healthRouter);
+router.use(authRouter);
+router.use(usersRouter);
+router.use(rolePermissionsRouter);
+router.use(ordersRouter);
+router.use(productionRouter);
+router.use(dispatchRouter);
+router.use(customerPaymentsRouter);
+router.use(expensesRouter);
+router.use(vendorLedgerRouter);
+router.use(gstRouter);
+router.use(dashboardRouter);
+router.use(sparePartsRouter);
+router.use(importCsvRouter);
+router.use(machinesRouter);
+router.use(stockActivityRouter);
+router.use(toOrderRouter);
+router.use(crmRouter);
+router.use(hrRouter);
+router.use(eventsRouter);
+
+export default router;
