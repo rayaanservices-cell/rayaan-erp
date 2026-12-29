@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'wouter';
-import { useGetDashboardSummary } from '@workspace/api-client-react';
+import { useGetDashboardSummary, useGetMe } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Badge, formatINR, formatDate } from '../components/ui';
 import { Button } from '../components/ui';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -13,8 +13,10 @@ import {
 } from 'lucide-react';
 import { cn } from '../components/ui';
 import { exportAllData } from '../lib/exportAllData';
+import { RestoreWorkbookButton } from '../components/RestoreWorkbookButton';
 
 export default function Dashboard() {
+  const { data: me } = useGetMe();
   const { data, isLoading } = useGetDashboardSummary();
   const [isExporting, setIsExporting] = useState(false);
 
@@ -48,18 +50,21 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
 
-      {/* ── Page header with export button ── */}
-      <div className="flex items-center justify-between">
+      {/* ── Page header with export & restore buttons ── */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-slate-800">Dashboard</h1>
-        <Button
-          variant="outline"
-          onClick={handleExport}
-          disabled={isExporting}
-          className="text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-        >
-          <Download className="w-4 h-4 mr-2" />
-          {isExporting ? 'Exporting…' : 'Download All Data'}
-        </Button>
+        <div className="flex items-center gap-2">
+          {me?.role === 'admin' && <RestoreWorkbookButton />}
+          <Button
+            variant="outline"
+            onClick={handleExport}
+            disabled={isExporting}
+            className="text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            {isExporting ? 'Exporting…' : 'Download All Data'}
+          </Button>
+        </div>
       </div>
 
       {/* ── Alerts bar ── */}

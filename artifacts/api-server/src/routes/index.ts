@@ -20,6 +20,7 @@ import crmRouter from "./crm";
 import hrRouter from "./hr";
 import eventsRouter from "./events";
 import dataImportRouter from "./dataImport";
+import restoreWorkbookRouter from "./restoreWorkbook";
 
 const router: IRouter = Router();
 
@@ -28,6 +29,7 @@ router.use(authRouter);
 router.use(usersRouter);
 router.use(rolePermissionsRouter);
 router.use(dataImportRouter);
+router.use(restoreWorkbookRouter);
 router.use(ordersRouter);
 router.use(productionRouter);
 router.use(dispatchRouter);

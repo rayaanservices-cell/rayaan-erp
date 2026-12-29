@@ -31,7 +31,12 @@ async function main() {
   const server = app.listen(port, "0.0.0.0", (err) => {
     if (err) {
       logger.error({ err }, "Error listening on port");
-      process.exit(1);
+      if (pgliteClient) {
+        void pgliteClient.close().finally(() => process.exit(1));
+      } else {
+        process.exit(1);
+      }
+      return;
     }
 
     logger.info(
